@@ -1,0 +1,24 @@
+discovery.docker "local" {
+    host = "unix:///var/run/docker.sock"
+}
+discovery.relabel "kong" {
+    targets = discovery.docker.local.targets
+    rule {
+        source_labels = ["__meta_docker_container_name"]
+        regex = ".*kong-kong.*"
+        action = "keep"
+    }
+}
+loki.source.docker "kong" {
+    host = "unix:///var/run/docker.sock"
+    targets = discovery.relabel.kong.output
+    forward_to = [loki.write.loki.receiver]
+}
+loki.write "loki" {
+	endpoint {
+		url = string.format(
+			"http://%s/loki/api/v1/push",
+			coalesce(sys.env("LOKI_HOST"), "localhost:3100"),
+		)
+	}
+}
